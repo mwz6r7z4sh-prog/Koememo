@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f2eb">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>声の原稿帳</title>
+<style>
+:root{color-scheme:light;--ink:#233c37;--muted:#52665f;--line:#d4d8cd;--paper:#fffef8;--green:#235b4b}
+*{box-sizing:border-box}body{margin:0;background:#f5f2eb;color:var(--ink);font:16px/1.65 "Hiragino Sans",system-ui,sans-serif}main{max-width:960px;margin:auto;padding:clamp(16px,4vw,42px)}header,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}header{padding-bottom:14px;border-bottom:1px solid #aebbad}h1{font:600 clamp(23px,4vw,34px)/1.4 "Hiragino Mincho ProN",serif;margin:0}button,summary{cursor:pointer}button{font:inherit;min-height:44px;padding:6px 14px;border:1px solid #c5cec4;border-radius:7px;background:var(--paper);color:var(--ink)}button:active{background:#e9efe6}button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #337e69;outline-offset:2px}#save{color:white;background:var(--green);border-color:var(--green)}article{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-top:22px;padding:clamp(15px,3vw,30px)}input{width:100%;border:0;border-bottom:1px solid var(--line);font:600 23px/1.6 "Hiragino Mincho ProN",serif;color:var(--ink);background:transparent;border-radius:0;padding:0 0 10px}textarea{display:block;width:100%;min-height:clamp(240px,46vh,680px);resize:vertical;margin:18px 0;padding:2px 6px;border:0;background:transparent;color:#202d29;font:19px/1.95 "Hiragino Mincho ProN","Yu Mincho",serif}.tools{padding-top:12px;border-top:1px solid var(--line)}small,footer,.guide{font-size:14px;color:var(--muted)}footer{padding:9px 2px}details{margin:16px 0}summary{font-weight:600}details p{margin:8px 0}.guide{margin:17px 0 0}button:disabled{opacity:.5}label{display:block}
+</style></head>
+<body><main><header><h1>声の原稿帳</h1><button id="save">TXT保存</button></header>
+<p class="guide">本文をタップし、日本語キーボードのマイクで話してください。台詞を書くときは先に「台詞」を押します。</p>
+<article aria-label="原稿"><input id="title" aria-label="保存する原稿の名前" placeholder="無題の原稿" maxlength="120">
+<textarea id="body" aria-label="原稿本文" placeholder="ここから話し始める…" spellcheck="false"></textarea>
+<div class="row tools" aria-label="原稿の編集"><button id="quote">「 」台詞</button><button id="line">改行</button><button id="comma" aria-label="読点を挿入">、</button><button id="period" aria-label="句点を挿入">。</button></div>
+</article><footer><span id="status" role="status"></span><span id="count"></span></footer>
+<details><summary>音声入力と保存の使い方</summary><p>iPadの「設定」→「一般」→「キーボード」で「音声入力を有効にする」をオンにします。「自動句読点」が表示される場合はオンにしてください。</p><p>外付けのAppleキーボードでは、本文にカーソルを置き、画面下部のマイクか地球儀キー＋Dで音声入力を始めます。「改行」と話すか、入力を止めて「改行」ボタンを押してください。</p><p>「台詞」はカーソル位置に「」を入れて内側にカーソルを置きます。入力済みの文を選んで押すと、その文を囲みます。台詞末尾の閉じ括弧の直前で「改行」を押すと、括弧の外から次の段落を書けます。</p><p>下書きはこのブラウザに保存します。残したい原稿は「TXT保存」で書き出し、Safariのダウンロード一覧から確認してください。</p></details></main>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const body = get('body'), title = get('title'), status = get('status');
+const storageKey = 'koenote.free.v1:' + location.pathname.replace(/index\.html$/, '');
+function updateCount() {
+  get('count').textContent = Array.from(body.value.replace(/\n/g,'')).length.toLocaleString('ja-JP') + ' 字';
+}
+function persist() {
+  updateCount();
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({text:body.value, title:title.value}));
+    status.textContent = '下書き保存済み';
+  } catch {
+    status.textContent = '下書きを保存できません。TXT保存してください。';
+  }
+}
+try {
+  const item = JSON.parse(localStorage.getItem(storageKey));
+  if (item && typeof item.text === 'string') {
+    body.value = item.text;
+    title.value = typeof item.title === 'string' ? item.title : '';
+    status.textContent = '下書きを復元しました';
+  }
+} catch {status.textContent = '下書きを読み込めません。';}
+updateCount();
+body.addEventListener('input', persist);
+title.addEventListener('input', persist);
+function insert(kind) {
+  let start = body.selectionStart, end = body.selectionEnd;
+  const selected = body.value.slice(start,end);
+  let replacement = kind;
+  if (kind === 'quote') replacement = '「' + selected + '」';
+  if (kind === '\n' && start === end && body.value[start] === '」') {
+    start++; end++;
+  }
+  body.focus();
+  body.setRangeText(replacement,start,end,'end');
+  if (kind === 'quote' && !selected) body.setSelectionRange(start + 1, start + 1);
+  persist();
+}
+for (const [id,kind] of [['quote','quote'],['line','\n'],['comma','、'],['period','。']]) {
+  get(id).addEventListener('mousedown', e => e.preventDefault());
+  get(id).addEventListener('click', () => insert(kind));
+}
+get('save').addEventListener('click', () => {
+  const blob = new Blob([body.value],{type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const name = title.value.trim().replace(/[\\/:*?"<>|]/g,'_') || '無題の原稿';
+  a.download = name.replace(/\.txt$/i,'') + '.txt';
+  a.href = url;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url),60000);
+  status.textContent = 'TXTを書き出しました';
+});
+</script></body></html>
